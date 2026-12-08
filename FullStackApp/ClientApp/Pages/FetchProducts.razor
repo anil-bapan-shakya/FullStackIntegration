@@ -1,0 +1,74 @@
+@page "/fetchproducts"
+@inject ProductCatalogClient ProductCatalog
+
+<PageTitle>Product List</PageTitle>
+
+<h1>Product List</h1>
+
+@if (isLoading)
+{
+    <p><em>Loading products...</em></p>
+}
+else if (errorMessage is not null)
+{
+    <p role="alert">@errorMessage</p>
+}
+else if (products is { Length: 0 })
+{
+    <p>No products are currently available.</p>
+}
+else if (products is not null)
+{
+    <ul>
+        @foreach (var product in products)
+        {
+            <li>
+                @product.Name - @product.Price.ToString("C") (Stock: @product.Stock)
+                @if (product.Category is not null)
+                {
+                    <span> - @product.Category.Name</span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private Product[]? products;
+    private string? errorMessage;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            products = await ProductCatalog.GetProductsAsync(timeout.Token);
+
+            if (products is null)
+            {
+                errorMessage = "The product API returned an invalid response.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            errorMessage = "The product request timed out. Please try again.";
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Unable to load products from the API. Check that the server is running.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            errorMessage = "The product API returned invalid data.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
